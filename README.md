@@ -18,13 +18,14 @@ percolation threshold and its 95% confidence interval.
 
 - `Percolation.java` — grid state, opening, fullness, and percolation queries.
 - `PercolationStats.java` — independent trials and statistical summaries.
+- `PercolationBenchmark.java` — repeatable threshold and serial-versus-parallel
+  runtime comparison.
 - `PercolationVisualizer.java` — Swing interface for watching randomized sites
   open on a grid.
 - `PercolationTest.java` — focused checks for connectivity, backwash, input
   validation, and confidence intervals.
 - `algs4.jar` — Princeton's Algorithms library, used for union-find and
-  statistics/random-number utilities. Its `COPYING` license text is included
-  inside the JAR.
+  statistics utilities. Its `COPYING` license text is included inside the JAR.
 - `Percolation-Project-Evidence.pdf` — a concise project overview suitable as
   supporting evidence.
 
@@ -39,15 +40,52 @@ Run these commands from this directory:
 
 ```sh
 mkdir -p out
-javac -cp algs4.jar -d out Percolation.java PercolationStats.java PercolationVisualizer.java
-java -cp "out:algs4.jar" PercolationStats 20 100
+javac -cp algs4.jar -d out Percolation.java PercolationStats.java PercolationVisualizer.java PercolationBenchmark.java
+java -cp "out:algs4.jar" PercolationStats 200 300 8
 ```
 
-The two arguments are grid size and number of trials. The output reports the
-mean threshold, sample standard deviation, and 95% confidence interval. Results
-vary between runs because each trial opens randomly selected sites.
+The arguments are grid size, number of trials, and optional worker count (which
+defaults to one). The output reports the mean threshold, sample standard
+deviation, and 95% confidence interval.
 
 On Windows, replace the classpath separator `:` with `;`.
+
+## Benchmark results
+
+The benchmark runs the same seeded trials in serial and with eight worker
+threads, then reports the median of three timed runs. Each trial receives its
+own split random stream, so the serial and parallel threshold estimates are
+identical. The timings cover trial execution and executor setup/teardown, but
+exclude JVM startup and compilation.
+
+Measured on an Apple M1 with 8 logical processors, Java 25.0.1; 300 trials per
+grid size; seed `20261213`:
+
+| Grid | Mean threshold | 95% confidence interval | Distance from 0.593 | Serial (ms) | Parallel (ms) | Speedup |
+|---:|---:|:---:|---:|---:|---:|---:|
+| 50 | 0.590487 | [0.587409, 0.593564] | 0.002513 | 48.95 | 11.79 | 4.15x |
+| 100 | 0.593390 | [0.591539, 0.595242] | 0.000390 | 196.34 | 38.44 | 5.11x |
+| 200 | 0.593302 | [0.592175, 0.594429] | 0.000302 | 828.91 | 152.79 | 5.43x |
+
+The approximate reference threshold `0.593` falls within all three confidence
+intervals. These are finite-grid Monte Carlo estimates, so individual results
+vary with the seed and trial count; the reference is not an exact expected
+threshold for each finite grid.
+
+The trials form a MapReduce-inspired pattern: each independent trial computes a
+threshold, then the results are reduced to statistical summaries. The executor
+uses shared-memory threads, not a distributed MapReduce or HPC cluster. Its
+task scheduling and result collection add overhead, and the measured speedup
+is hardware- and workload-dependent.
+
+Reproduce the table with:
+
+```sh
+java -cp "out:algs4.jar" PercolationBenchmark 300 8 20261213
+```
+
+The benchmark accepts optional trial count, worker count, and seed. Defaults
+are 300 trials, the number of available processors, and seed `20261213`.
 
 ## Run the visualizer
 

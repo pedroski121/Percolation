@@ -3,6 +3,7 @@ public class PercolationTest {
         testPercolationAndBackwash();
         testClosedSitesAreNotFull();
         testConfidenceIntervalCanBeCalledFirst();
+        testParallelTrialsMatchSerialTrials();
         testInvalidArguments();
         System.out.println("All percolation tests passed.");
     }
@@ -36,10 +37,23 @@ public class PercolationTest {
         check(stats.confidenceHi() == 1.0, "upper confidence bound should be one for a 1x1 grid");
     }
 
+    private static void testParallelTrialsMatchSerialTrials() {
+        PercolationStats serial = new PercolationStats(20, 30, 1, 123456L);
+        PercolationStats parallel = new PercolationStats(20, 30, 4, 123456L);
+
+        check(serial.mean() == parallel.mean(), "parallel trials should preserve seeded results");
+        check(serial.stddev() == parallel.stddev(), "parallel deviation should match serial");
+        check(serial.confidenceLo() == parallel.confidenceLo(),
+                "parallel lower confidence bound should match serial");
+        check(serial.confidenceHi() == parallel.confidenceHi(),
+                "parallel upper confidence bound should match serial");
+    }
+
     private static void testInvalidArguments() {
         expectIllegalArgument(() -> new Percolation(0));
         expectIllegalArgument(() -> new Percolation(2).open(0, 1));
         expectIllegalArgument(() -> new PercolationStats(2, 0));
+        expectIllegalArgument(() -> new PercolationStats(2, 2, 0));
     }
 
     private static void check(boolean condition, String message) {
